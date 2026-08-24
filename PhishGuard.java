@@ -28,7 +28,7 @@ public class PhishGuard {
         showWarnings(url, domain);
         if (riskScore <= 3) {
             System.out.println("Risk Level: LOW");
-            System.out.println("Result: URL appears to be safe.");
+            System.out.println("Result: URL has few suspicious indicators.");
         } else if (riskScore <= 7) {
             System.out.println("Risk Level: MEDIUM");
             System.out.println("Result: URL may be suspicious.");
@@ -100,6 +100,31 @@ public class PhishGuard {
             }
         }
         return true;
+    }
+    public static boolean hasInvalidIPAddress(String url) {
+    String domain = extractDomain(url);
+    String[] parts = domain.split("\\.");
+
+    if (parts.length != 4) {
+        return false;
+    }
+
+    boolean looksLikeIP = true;
+
+    for (String part : parts) {
+        try {
+            Integer.parseInt(part);
+        } catch (NumberFormatException e) {
+            looksLikeIP = false;
+            break;
+        }
+    }
+
+    if (!looksLikeIP) {
+        return false;
+    }
+
+    return !checkIPAddressOnly(url);
     }
     public static String extractDomain(String url) {
         String domain = url;
@@ -188,23 +213,39 @@ public class PhishGuard {
         return 0;
     }
     public static int checkDigitHeavyDomain(String domain) {
-        int digitCount = 0;
+    String[] parts = domain.split("\\.");
+    boolean looksLikeIP = parts.length == 4;
 
-        for (int i = 0; i < domain.length(); i++) {
-            if (Character.isDigit(domain.charAt(i))) {
-                digitCount++;
+    if (looksLikeIP) {
+        for (String part : parts) {
+            try {
+                Integer.parseInt(part);
+            } catch (NumberFormatException e) {
+                looksLikeIP = false;
+                break;
             }
         }
+    }
 
-        if (digitCount >= 4) {
-            return 2;
-        }
+    if (looksLikeIP) {
         return 0;
     }
+
+    int digitCount = 0;
+    for (int i = 0; i < domain.length(); i++) {
+        if (Character.isDigit(domain.charAt(i))) {
+            digitCount++;
+        }
+    }
+
+    if (digitCount >= 4) {
+        return 2;
+    }
+    return 0;
+}
     public static int analyzeURL(String url) {
         int riskScore = 0;
         String domain = extractDomain(url);
-
         riskScore += checkSuspiciousDomain(domain);
         riskScore += checkSubdomains(domain);
         riskScore += checkSuspiciousCharacters(url);
@@ -214,7 +255,9 @@ public class PhishGuard {
         riskScore += checkIPAddress(url);
         riskScore += checkSuspiciousTLD(domain);
         riskScore += checkDigitHeavyDomain(domain);
-
+        if (hasInvalidIPAddress(url)) {
+        riskScore += 3;
+    }
         return riskScore;
     }
     public static void showWarnings(String url, String domain) {
@@ -245,6 +288,10 @@ public class PhishGuard {
         }
         if (url.contains("..")) {
             System.out.println("- Multiple consecutive dots detected");
+            warningFound = true;
+        }
+        if (hasInvalidIPAddress(url)) {
+            System.out.println("- Invalid IP address detected");
             warningFound = true;
         }
         if (checkIPAddressOnly(url)) {
@@ -297,8 +344,7 @@ public class PhishGuard {
             "https://www..google.com/login",
             "https://secure-login.com/account%20verify",
             "https://secure123456.xyz/login",
-            "https://login.account.verify.example.com"
-        };
+            "https://login.account.verify.example.com" };
         for (String url : testURLs) {
             System.out.println("---------------------------------");
             System.out.println("Testing URL: " + url);
@@ -307,21 +353,21 @@ public class PhishGuard {
                 System.out.println("Invalid URL format");
                 continue;
             }
-
             String domain = extractDomain(url);
             int riskScore = analyzeURL(url);
-
             System.out.println("Domain: " + domain);
             System.out.println("Risk Score: " + riskScore);
             System.out.println("Warnings:");
             showWarnings(url, domain);
-
             if (riskScore <= 3) {
                 System.out.println("Risk Level: LOW");
+                System.out.println("Result: URL has few suspicious indicators.");
             } else if (riskScore <= 7) {
                 System.out.println("Risk Level: MEDIUM");
+                System.out.println("Result: URL may be suspicious.");
             } else {
                 System.out.println("Risk Level: HIGH");
+                System.out.println("Result: URL is likely to be phishing.");
             }
         }
     }
